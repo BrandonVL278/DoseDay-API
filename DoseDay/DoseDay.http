@@ -1,6 +1,24 @@
-@DoseDay_HostAddress = http://localhost:5169
+#@DoseDay_HostAddress = http://localhost:5169
 
-GET {{DoseDay_HostAddress}}/weatherforecast/
-Accept: application/json
+@baseUrl = http://localhost:5169
 
-###
+### Registrar usuario
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "userName": "brandon",
+  "email": "brandon@example.com",
+  "password": "TuPassword123!",
+  "confirmPassword": "TuPassword123!",
+  "timeZoneId": "America/Mexico_City"
+}
+
+### Iniciar sesión
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "brandon@example.com",
+  "password": "TuPassword123!"
+}
