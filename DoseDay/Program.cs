@@ -70,12 +70,14 @@ builder.Services.AddScoped<ITrackedItemRepository, TrackedItemRepository>();
 builder.Services.AddScoped<IUsageScheduleRepository, UsageScheduleRepository>();
 builder.Services.AddScoped<IConsumptionOccurrenceRepository, ConsumptionOccurrenceRepository>();
 builder.Services.AddScoped<IInventoryMovementRepository, InventoryMovementRepository>();
+builder.Services.AddHostedService<OccurrenceMaintenanceBackgroundService>();
 
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITrackedItemService, TrackedItemService>();
 builder.Services.AddScoped<IUsageScheduleService, UsageScheduleService>();
 builder.Services.AddScoped<IConsumptionOccurrenceService, ConsumptionOccurrenceService>();
 builder.Services.AddScoped<IInventoryMovementService, InventoryMovementService>();
+builder.Services.AddScoped<IOccurrenceMaintenanceService,OccurrenceMaintenanceService>();
 
 builder.Services.AddCors(options =>
 {

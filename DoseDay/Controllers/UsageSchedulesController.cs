@@ -1,9 +1,10 @@
-﻿using System.Security.Claims;
+﻿using DoseDay.DTOs.Schedules;
 using DoseDay.Models;
 using DoseDay.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using DoseDay.DTOs.Schedules;
+using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace DoseDay.Controllers;
 
@@ -117,5 +118,15 @@ public class UsageSchedulesController : ControllerBase
         {
             return BadRequest(new { Message = exception.Message });
         }
+    }
+
+    public Task<List<UsageSchedule>> GetAllForOccurrenceMaintenanceAsync()
+    {
+        return _context.UsageSchedules
+            .Include(schedule => schedule.Days)
+            .Include(schedule => schedule.TrackedItem)
+                .ThenInclude(item => item.User)
+            .AsNoTracking()
+            .ToListAsync();
     }
 }

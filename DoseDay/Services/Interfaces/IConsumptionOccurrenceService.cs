@@ -11,4 +11,5 @@ public interface IConsumptionOccurrenceService
         DateOnly endDate);
 
     Task<bool> UpdateAsync(ConsumptionOccurrence occurrence, int userId);
+    Task<ConsumptionOccurrence?> GetByIdAsync(int id, int userId);
 }

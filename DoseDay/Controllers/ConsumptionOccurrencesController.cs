@@ -1,8 +1,9 @@
-﻿using System.Security.Claims;
+﻿using DoseDay.DTOs.Occurrences;
 using DoseDay.Models;
 using DoseDay.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace DoseDay.Controllers;
 
@@ -56,11 +57,16 @@ public class ConsumptionOccurrencesController : ControllerBase
 
     [HttpPut("occurrences/{id:int}")]
     public async Task<IActionResult> Update(
-        int id,
-        ConsumptionOccurrence occurrence)
+    int id,
+    [FromBody] UpdateConsumptionOccurrenceDto dto)
     {
-        occurrence.Id = id;
-        occurrence.UsageSchedule = null!;
+        var occurrence = await _service.GetByIdAsync(id, UserId);
+
+        if (occurrence is null)
+            return NotFound();
+
+        occurrence.Status = dto.Status;
+        occurrence.ConsumedQuantity = dto.ConsumedQuantity ?? 0m;
 
         try
         {

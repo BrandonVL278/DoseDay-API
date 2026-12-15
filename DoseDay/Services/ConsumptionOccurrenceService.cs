@@ -54,4 +54,9 @@ public class ConsumptionOccurrenceService : IConsumptionOccurrenceService
 
         return await _repository.UpdateAsync(occurrence, userId);
     }
+
+    public Task<ConsumptionOccurrence?> GetByIdAsync(int id, int userId)
+    {
+        return _repository.GetByIdAsync(id, userId);
+    }
 }
