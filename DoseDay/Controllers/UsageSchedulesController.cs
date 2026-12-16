@@ -119,14 +119,4 @@ public class UsageSchedulesController : ControllerBase
             return BadRequest(new { Message = exception.Message });
         }
     }
-
-    public Task<List<UsageSchedule>> GetAllForOccurrenceMaintenanceAsync()
-    {
-        return _context.UsageSchedules
-            .Include(schedule => schedule.Days)
-            .Include(schedule => schedule.TrackedItem)
-                .ThenInclude(item => item.User)
-            .AsNoTracking()
-            .ToListAsync();
-    }
 }

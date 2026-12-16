@@ -75,4 +75,13 @@ public class UsageScheduleRepository : IUsageScheduleRepository
         await _context.SaveChangesAsync();
         return true;
     }
+    public Task<List<UsageSchedule>> GetAllForOccurrenceMaintenanceAsync()
+    {
+        return _context.UsageSchedules
+            .Include(schedule => schedule.Days)
+            .Include(schedule => schedule.TrackedItem)
+                .ThenInclude(item => item.User)
+            .AsNoTracking()
+            .ToListAsync();
+    }
 }
