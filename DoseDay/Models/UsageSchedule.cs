@@ -10,6 +10,8 @@ public class UsageSchedule
     public decimal QuantityPerOccurrence { get; set; }
 
     public DateOnly StartsOn { get; set; }
+    // Prevents edits or reactivation from backfilling elapsed dates.
+    public DateOnly? GenerateFrom { get; set; }
     public DateOnly? EndsOn { get; set; }
 
     // Opcional: hora local en que está programado el consumo.

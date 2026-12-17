@@ -23,40 +23,14 @@ public class TrackedItemsController : ControllerBase
         int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
-    {
-        var items = await _service.GetAllByUserAsync(UserId);
-
-        return Ok(items.Select(item => new
-        {
-            item.Id,
-            item.Name,
-            item.StartingQuantity,
-            item.Unit,
-            item.ColorHex,
-            item.AlertThresholdPercent,
-            item.IsActive
-        }));
-    }
+    public async Task<IActionResult> GetAll() =>
+        Ok(await _service.GetAllByUserAsync(UserId));
 
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {
-        var item = await _service.GetByIdAsync(id, UserId);
-
-        if (item is null)
-            return NotFound();
-
-        return Ok(new
-        {
-            item.Id,
-            item.Name,
-            item.StartingQuantity,
-            item.Unit,
-            item.ColorHex,
-            item.AlertThresholdPercent,
-            item.IsActive
-        });
+        var item = await _service.GetDetailsAsync(id, UserId);
+        return item is null ? NotFound() : Ok(item);
     }
 
     [HttpPost]
@@ -90,6 +64,7 @@ public class TrackedItemsController : ControllerBase
             item.Id,
             item.Name,
             item.StartingQuantity,
+            AvailableQuantity = item.StartingQuantity,
             item.Unit,
             item.ColorHex,
             item.AlertThresholdPercent,

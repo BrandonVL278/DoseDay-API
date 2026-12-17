@@ -39,12 +39,13 @@ public class UsageScheduleService : IUsageScheduleService
         if (schedule.EndsOn.HasValue && schedule.EndsOn < schedule.StartsOn)
             throw new ArgumentException("La fecha final no puede ser anterior a la fecha inicial.");
 
-        if (schedule.Days is null || schedule.Days.Count == 0)
+        if (schedule.Days is null || schedule.Days.Count == 0 || schedule.Days.Any(day => !Enum.IsDefined(day.Day)))
             throw new ArgumentException("Selecciona al menos un día de consumo.");
 
         schedule.IsActive = true;
 
-        await _scheduleRepository.AddAsync(schedule);
+        if (!await _scheduleRepository.AddAsync(schedule, userId))
+            throw new ArgumentException("El artículo no está activo o no existe.");
         return schedule;
     }
 
@@ -56,7 +57,7 @@ public class UsageScheduleService : IUsageScheduleService
         if (schedule.EndsOn.HasValue && schedule.EndsOn < schedule.StartsOn)
             throw new ArgumentException("La fecha final no puede ser anterior a la fecha inicial.");
 
-        if (schedule.Days is null || schedule.Days.Count == 0)
+        if (schedule.Days is null || schedule.Days.Count == 0 || schedule.Days.Any(day => !Enum.IsDefined(day.Day)))
             throw new ArgumentException("Selecciona al menos un día de consumo.");
 
         return await _scheduleRepository.UpdateAsync(schedule, userId);

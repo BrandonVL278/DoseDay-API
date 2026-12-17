@@ -1,4 +1,5 @@
 ﻿using DoseDay.Models;
+using DoseDay.DTOs.Items;
 using DoseDay.Repositories.Interfaces;
 using DoseDay.Services.Interfaces;
 
@@ -18,7 +19,10 @@ public class TrackedItemService : ITrackedItemService
         return _repository.GetByIdAsync(id, userId);
     }
 
-    public Task<List<TrackedItem>> GetAllByUserAsync(int userId)
+    public Task<TrackedItemDetailsDto?> GetDetailsAsync(int id, int userId) =>
+        _repository.GetDetailsAsync(id, userId);
+
+    public Task<List<TrackedItemDetailsDto>> GetAllByUserAsync(int userId)
     {
         return _repository.GetAllByUserAsync(userId);
     }
