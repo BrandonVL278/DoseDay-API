@@ -1,5 +1,6 @@
 ﻿using System.Security.Claims;
 using DoseDay.Models;
+using DoseDay.DTOs.InventoryMovements;
 using DoseDay.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -42,11 +43,15 @@ public class InventoryMovementsController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create(
         int trackedItemId,
-        InventoryMovement movement)
+        [FromBody] CreateInventoryMovementDto dto)
     {
-        movement.Id = 0;
-        movement.TrackedItemId = trackedItemId;
-        movement.TrackedItem = null!;
+        var movement = new InventoryMovement
+        {
+            TrackedItemId = trackedItemId,
+            Type = dto.Type,
+            QuantityChange = dto.QuantityChange,
+            Note = dto.Note
+        };
 
         try
         {

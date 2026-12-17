@@ -3,7 +3,6 @@ using DoseDay.Models;
 using DoseDay.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 namespace DoseDay.Controllers;
@@ -58,6 +57,7 @@ public class UsageSchedulesController : ControllerBase
             TrackedItem = null!,
             Occurrences = [],
             Days = dto.Days
+                .Distinct()
                 .Select(day => new UsageScheduleDay { Day = day })
                 .ToList()
         };
@@ -101,6 +101,7 @@ public class UsageSchedulesController : ControllerBase
             LocalTime = dto.LocalTime,
             IsActive = dto.IsActive,
             Days = dto.Days
+                .Distinct()
                 .Select(day => new UsageScheduleDay { Day = day })
                 .ToList()
         };

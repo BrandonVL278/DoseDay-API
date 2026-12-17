@@ -36,52 +36,93 @@ public class UsageScheduleRepository : IUsageScheduleRepository
             .ToListAsync();
     }
 
-    public async Task AddAsync(UsageSchedule schedule)
+    public async Task<bool> AddAsync(UsageSchedule schedule, int userId)
     {
-        await _context.UsageSchedules.AddAsync(schedule);
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await OccurrencePlanner.LockItemAsync(_context, schedule.TrackedItemId);
+        var item = await _context.TrackedItems.Include(i => i.User)
+            .SingleOrDefaultAsync(i => i.Id == schedule.TrackedItemId && i.UserId == userId);
+        if (item is null || !item.IsActive)
+            return false;
+
+        schedule.TrackedItem = item;
+        var localNow = OccurrencePlanner.LocalNow(item.User.TimeZoneId);
+        _context.UsageSchedules.Add(schedule);
+        var rows = new List<ConsumptionOccurrence>();
+        OccurrencePlanner.CloseElapsed(_context, schedule, rows, localNow);
+        OccurrencePlanner.ReconcileFuture(_context, schedule, rows, localNow);
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return true;
     }
 
     public async Task<bool> UpdateAsync(UsageSchedule schedule, int userId)
     {
-        var existingSchedule = await _context.UsageSchedules
-            .Include(x => x.Days)
-            .FirstOrDefaultAsync(x =>
-                x.Id == schedule.Id &&
-                x.TrackedItem.UserId == userId);
-
-        if (existingSchedule is null)
+        var itemId = await _context.UsageSchedules
+            .Where(s => s.Id == schedule.Id && s.TrackedItem.UserId == userId)
+            .Select(s => (int?)s.TrackedItemId).SingleOrDefaultAsync();
+        if (itemId is null)
             return false;
 
-        existingSchedule.QuantityPerOccurrence = schedule.QuantityPerOccurrence;
-        existingSchedule.StartsOn = schedule.StartsOn;
-        existingSchedule.EndsOn = schedule.EndsOn;
-        existingSchedule.LocalTime = schedule.LocalTime;
-        existingSchedule.IsActive = schedule.IsActive;
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await OccurrencePlanner.LockItemAsync(_context, itemId.Value);
+        var existing = await SchedulesForItem(itemId.Value).SingleAsync(s => s.Id == schedule.Id);
+        var localNow = OccurrencePlanner.LocalNow(existing.TrackedItem.User.TimeZoneId);
+        var days = schedule.Days.Select(d => d.Day).ToHashSet();
+        var changed = existing.QuantityPerOccurrence != schedule.QuantityPerOccurrence ||
+            existing.StartsOn != schedule.StartsOn || existing.EndsOn != schedule.EndsOn ||
+            existing.LocalTime != schedule.LocalTime || existing.IsActive != schedule.IsActive ||
+            !days.SetEquals(existing.Days.Select(d => d.Day));
 
-        // Sustituye los días asociados por los nuevos días.
-        _context.UsageScheduleDays.RemoveRange(existingSchedule.Days);
-        existingSchedule.Days.Clear();
+        var rows = await OccurrencePlanner.LoadAsync(_context, existing.Id, OccurrencePlanner.FirstDate(existing));
+        OccurrencePlanner.CloseElapsed(_context, existing, rows, localNow);
 
-        foreach (var day in schedule.Days)
+        if (changed)
         {
-            existingSchedule.Days.Add(new UsageScheduleDay
+            existing.GenerateFrom = OccurrencePlanner.Cutover(schedule.LocalTime, localNow);
+            existing.QuantityPerOccurrence = schedule.QuantityPerOccurrence;
+            existing.StartsOn = schedule.StartsOn;
+            existing.EndsOn = schedule.EndsOn;
+            existing.LocalTime = schedule.LocalTime;
+            existing.IsActive = schedule.IsActive;
+
+            foreach (var day in existing.Days.Where(d => !days.Contains(d.Day)).ToList())
             {
-                UsageScheduleId = existingSchedule.Id,
-                Day = day.Day
-            });
+                existing.Days.Remove(day);
+                _context.UsageScheduleDays.Remove(day);
+            }
+
+            foreach (var day in days.Except(existing.Days.Select(d => d.Day)).ToList())
+                existing.Days.Add(new UsageScheduleDay { Day = day });
+        }
+
+        OccurrencePlanner.ReconcileFuture(_context, existing, rows, localNow);
+        await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return true;
+    }
+
+    public Task<List<int>> GetItemIdsForOccurrenceMaintenanceAsync() =>
+        _context.UsageSchedules.Select(s => s.TrackedItemId).Distinct().ToListAsync();
+
+    public async Task ReconcileItemAsync(int itemId)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await OccurrencePlanner.LockItemAsync(_context, itemId);
+        foreach (var schedule in await SchedulesForItem(itemId).ToListAsync())
+        {
+            var localNow = OccurrencePlanner.LocalNow(schedule.TrackedItem.User.TimeZoneId);
+            var rows = await OccurrencePlanner.LoadAsync(_context, schedule.Id, OccurrencePlanner.FirstDate(schedule));
+            OccurrencePlanner.CloseElapsed(_context, schedule, rows, localNow);
+            OccurrencePlanner.ReconcileFuture(_context, schedule, rows, localNow);
         }
 
         await _context.SaveChangesAsync();
-        return true;
+        await transaction.CommitAsync();
+        _context.ChangeTracker.Clear();
     }
-    public Task<List<UsageSchedule>> GetAllForOccurrenceMaintenanceAsync()
-    {
-        return _context.UsageSchedules
-            .Include(schedule => schedule.Days)
-            .Include(schedule => schedule.TrackedItem)
-                .ThenInclude(item => item.User)
-            .AsNoTracking()
-            .ToListAsync();
-    }
+
+    private IQueryable<UsageSchedule> SchedulesForItem(int itemId) =>
+        _context.UsageSchedules.Where(s => s.TrackedItemId == itemId)
+            .Include(s => s.Days).Include(s => s.TrackedItem).ThenInclude(i => i.User);
 }

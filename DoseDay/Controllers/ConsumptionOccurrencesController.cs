@@ -3,6 +3,7 @@ using DoseDay.Models;
 using DoseDay.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 namespace DoseDay.Controllers;
@@ -76,6 +77,10 @@ public class ConsumptionOccurrencesController : ControllerBase
                 return NotFound();
 
             return NoContent();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { Message = "El horario cambió. Vuelve a consultar el consumo." });
         }
         catch (ArgumentException exception)
         {

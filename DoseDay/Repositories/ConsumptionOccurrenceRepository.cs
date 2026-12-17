@@ -17,7 +17,7 @@ public class ConsumptionOccurrenceRepository
 
     public Task<ConsumptionOccurrence?> GetByIdAsync(int id, int userId)
     {
-        return _context.ConsumptionOccurrences
+        return _context.ConsumptionOccurrences.AsNoTracking()
             .Include(occurrence => occurrence.UsageSchedule)
                 .ThenInclude(schedule => schedule.TrackedItem)
             .FirstOrDefaultAsync(occurrence =>
@@ -53,6 +53,8 @@ public class ConsumptionOccurrenceRepository
         ConsumptionOccurrence occurrence,
         int userId)
     {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await OccurrencePlanner.LockItemAsync(_context, occurrence.UsageSchedule.TrackedItemId);
         var existingOccurrence = await _context.ConsumptionOccurrences
             .Include(x => x.UsageSchedule)
                 .ThenInclude(x => x.TrackedItem)
@@ -63,59 +65,15 @@ public class ConsumptionOccurrenceRepository
         if (existingOccurrence is null)
             return false;
 
+        if (existingOccurrence.PlannedQuantity != occurrence.PlannedQuantity)
+            throw new DbUpdateConcurrencyException("Cambió la cantidad planeada del consumo.");
+
         existingOccurrence.ConsumedQuantity = occurrence.ConsumedQuantity;
         existingOccurrence.Status = occurrence.Status;
 
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
         return true;
     }
 
-    public Task<List<ConsumptionOccurrence>> GetByScheduleAndDateRangeAsync(
-    int scheduleId,
-    int userId,
-    DateOnly startDate,
-    DateOnly endDate)
-    {
-        return _context.ConsumptionOccurrences
-            .Where(occurrence =>
-                occurrence.UsageScheduleId == scheduleId &&
-                occurrence.UsageSchedule.TrackedItem.UserId == userId &&
-                occurrence.OccurrenceDate >= startDate &&
-                occurrence.OccurrenceDate <= endDate)
-            .ToListAsync();
-    }
-
-    public async Task AddRangeAsync(List<ConsumptionOccurrence> occurrences)
-    {
-        if (occurrences.Count == 0)
-            return;
-
-        await _context.ConsumptionOccurrences.AddRangeAsync(occurrences);
-        await _context.SaveChangesAsync();
-    }
-
-    public async Task<int> AutoConsumePendingBeforeDateAsync(
-        int userId,
-        DateOnly beforeDate)
-    {
-        var pendingOccurrences = await _context.ConsumptionOccurrences
-            .Include(occurrence => occurrence.UsageSchedule)
-                .ThenInclude(schedule => schedule.TrackedItem)
-            .Where(occurrence =>
-                occurrence.UsageSchedule.TrackedItem.UserId == userId &&
-                occurrence.OccurrenceDate < beforeDate &&
-                occurrence.Status == ConsumptionStatus.Pending)
-            .ToListAsync();
-
-        foreach (var occurrence in pendingOccurrences)
-        {
-            occurrence.Status = ConsumptionStatus.Consumed;
-            occurrence.ConsumedQuantity = occurrence.PlannedQuantity;
-        }
-
-        if (pendingOccurrences.Count > 0)
-            await _context.SaveChangesAsync();
-
-        return pendingOccurrences.Count;
-    }
 }
